@@ -42,6 +42,7 @@
 #include "../../base/exception.h"
 #include "../../base/none.h"
 #include "../../string/string.h"
+#include "../../timing/conversions.h"
 #include "../../visiting/visit.h"
 #include "../../visiting/while.h"
 
@@ -88,6 +89,7 @@ class to_ascii
         boost::optional< unsigned int > precision_{ comma::silent_none< unsigned int >() };
         boost::optional< char > quote_{ comma::silent_none< char >() };
 
+        std::string as_string_( const std::chrono::system_clock::time_point& v ) { return to_iso_string( timing::as_ptime( v ) ); }
         std::string as_string_( const boost::posix_time::ptime& v ) { return to_iso_string( v ); }
         std::string as_string_( const std::string& v ) { return quote_ ? *quote_ + v + *quote_ : v; } // todo: escape/unescape
         // todo: better output semantics for char/unsigned char
