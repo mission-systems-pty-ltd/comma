@@ -130,7 +130,7 @@ class format
 
         /// return value for a type
         template < typename T >
-        static std::string value( const std::string& fields, bool full_xpath, const T& t = T() );
+        static std::string value( const std::string& fields, bool full_xpath = true, const T& t = T() );
 
         /// return format for a type
         static std::string to_format( types_enum type );
