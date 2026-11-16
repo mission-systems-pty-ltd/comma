@@ -96,6 +96,23 @@ TEST( multikey_map, operations )
     }
 }
 
+TEST( multikey_map, orinin )
+{
+    {
+        typedef comma::containers::multidimensional::map< double, int, 2 > map_type;
+        typedef map_type::point_type point_type;
+        map_type m1( { 0, 0 }, { 1, 1 } );
+        map_type m2( { 0, 5.5 }, { 1, 1 } );
+        m1.insert( point_type{ 0, 0 }, 5 );
+        m1.insert( point_type{ 0, 1 }, 10 );
+        m2.insert( point_type{ 0, 0 }, 5 );
+        m2.insert( point_type{ 0, 1 }, 10 );
+        EXPECT_TRUE( ( m1.at( point_type{ 0, 1.1 } ) != m1.end() ) );
+        EXPECT_TRUE( ( m2.at( point_type{ 0, 1.1 } ) != m2.end() ) );
+        EXPECT_EQ( m1.at( point_type{ 0, 1.1 } )->second, m2.at( point_type{ 0, 1.1 } )->second );
+    }
+}
+
 TEST( multikey_map, test )
 {
     typedef comma::containers::multidimensional::map< double, int, 3 > map_type;
