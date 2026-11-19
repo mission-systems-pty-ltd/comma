@@ -7,6 +7,9 @@
 
 #include "../base/exception.h"
 #include <boost/asio.hpp>
+#if ( BOOST_VERSION >= 108700 )
+#include <boost/asio/serial_port.hpp>
+#endif
 #include <boost/optional.hpp>
 
 namespace comma { namespace io { namespace serial {
@@ -26,6 +29,8 @@ class port
         port( const std::string& name, unsigned int baud_rate );
 
         port( const properties& p );
+
+        int fd() const { return _fd; }
 
         void set_baud_rate( unsigned int baud_rate );
 
@@ -54,8 +59,11 @@ class port
     private:
         #if ( BOOST_VERSION < 108700 )
         boost::asio::io_service _service; // renamed as io_context in Boost 1.66 (io_service remains as typedef)
-        boost::asio::serial_port _port;
+        #else
+        boost::asio::io_context _io;
         #endif // #if ( BOOST_VERSION < 108700 )
+        boost::asio::serial_port _port;
+        int _fd;
 };
 
 } } } // namespace comma { namespace io { namespace serial {

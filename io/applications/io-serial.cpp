@@ -32,12 +32,14 @@
 
 /// @author vsevolod vlaskine
 
+#include <atomic>
 #include <memory>
 #include <thread>
 #include <boost/asio.hpp>
 #include "../../application/command_line_options.h"
 #include "../../application/signal_flag.h"
 #include "../../base/exception.h"
+#include "../../io/select.h"
 #include "../../io/serial.h"
 
 void usage( bool verbose = false )
@@ -53,8 +55,6 @@ options
     --baudrate=<rate>; default=115200
     --no-stdin; don't read stdin, only read from the serial port
     --no-stdout; only read stdin and write to the serial port
-    --output-size,--size,-s=[<bytes>]; binary output with records of size <bytes>
-                                    todo: support size field
     --skip-empty-lines; do not forward empty lines to serial
     --verbose,-v: more output
 
@@ -64,10 +64,17 @@ examples
     exit( 0 );
 }
 
-static int read_and_output( comma::io::serial::port& port, const comma::command_line_options& options )
+std::atomic< bool > done{false};
+
+static int read_and_output( comma::io::serial::port& port )
 {
-    ( void )port; ( void )options;
-    COMMA_THROW( comma::exception, "implementing..." );
+    comma::io::select select;
+    select.read().add( port.fd() );
+    while( !done )
+    {
+        // todo
+    }
+    return 0;
 }
 
 int main( int argc, char** argv )
@@ -83,9 +90,9 @@ int main( int argc, char** argv )
         unsigned int baudrate = options.value( "--baudrate", 115200 );
         COMMA_ASSERT_BRIEF( !unnamed.empty(), "please specify <port>; e.g: io-serial /dev/ttyUSB0" );
         comma::io::serial::port port( unnamed[0], baudrate );
-        if( no_stdin ) { return read_and_output( port, options ); }
+        if( no_stdin ) { return read_and_output( port ); }
         std::unique_ptr< std::thread > reading;
-        if( !no_stdout ) { reading = std::make_unique< std::thread >( [&]() { read_and_output( port, options ); } ); }
+        if( !no_stdout ) { reading = std::make_unique< std::thread >( [&]() { read_and_output( port ); } ); }
         std::vector< char > buf( options.value( "--input-size,--size,-s", 0 ) );
         bool is_binary = buf.empty();
         bool skip_empty_lines = options.exists( "--skip-empty-lines" );
@@ -107,7 +114,7 @@ int main( int argc, char** argv )
                 if( s.size() > 0 || !skip_empty_lines ) { port.write( eol, 1 ); }
             }
         }
-        if( reading && reading->joinable() ) { reading->join(); } 
+        if( reading && reading->joinable() ) { done = true; reading->join(); } 
         return 0;
     }
     catch( std::exception& ex ) { comma::say() << ex.what() << std::endl; }

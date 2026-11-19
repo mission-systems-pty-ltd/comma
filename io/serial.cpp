@@ -13,12 +13,11 @@ port::port( const port::properties& p ): port( p.name, p.baud_rate ) {}
 
 #if ( BOOST_VERSION < 108700 )
 
-port::port( const std::string& name ): _port( _service, name ) {}
-
-port::port( const port::properties& p ): port( p.name, p.baud_rate ) {}
+port::port( const std::string& name ): _port( _service, name ), _fd( _port.native_handle() ) {}
 
 port::port( const std::string& name, unsigned int baud_rate )
     : _port( _service, name )
+    , _fd( _port.native_handle() )
 {
     if( baud_rate == 0 ) { return; } // quick and dirty for now
     set_baud_rate( baud_rate );
@@ -85,14 +84,16 @@ std::size_t port::write( const unsigned char* buf, std::size_t to_write ) { retu
 #else
 
 port::port( const std::string& name )
+    : _port( _io, name )
+    , _fd( _port.native_handle() )
 {
-    ( void )name;
-    COMMA_THROW( comma::exception, "todo, just ask" );
 }
 
 port::port( const std::string& name, unsigned int baud_rate )
+    : _port( _io, name )
+    , _fd( _port.native_handle() )
 {
-    ( void )name; ( void )baud_rate;
+    ( void )baud_rate;
     COMMA_THROW( comma::exception, "todo, just ask" );
 }
 
