@@ -45,7 +45,7 @@ class port
         std::size_t read_some( char* buf, std::size_t buf_size, const boost::asio::deadline_timer::duration_type& timeout );
 
         std::size_t read_some( unsigned char* buf, std::size_t buf_size, const boost::asio::deadline_timer::duration_type& timeout );
-        #endif ( BOOST_VERSION < 108700 )
+        #endif // #if ( BOOST_VERSION < 108700 )
 
         std::size_t write( const char* buf, std::size_t to_write );
 

@@ -32,12 +32,12 @@
 
 /// @author vsevolod vlaskine
 
+#include <memory>
 #include <thread>
 #include <boost/asio.hpp>
 #include "../../application/command_line_options.h"
 #include "../../application/signal_flag.h"
 #include "../../base/exception.h"
-#include "../../io/select.h"
 #include "../../io/serial.h"
 
 void usage( bool verbose = false )
@@ -51,8 +51,10 @@ usage: io-serial <port> [<options>]
 
 options
     --baudrate=<rate>; default=115200
-    --size=[<bytes>]; binary input with records of size <bytes>
-                      todo: support size field
+    --no-stdin; don't read stdin, only read from the serial port
+    --no-stdout; only read stdin and write to the serial port
+    --output-size,--size,-s=[<bytes>]; binary output with records of size <bytes>
+                                    todo: support size field
     --verbose,-v: more output
 
 examples
@@ -61,8 +63,11 @@ examples
     exit( 0 );
 }
 
-static bool verbose{false};
-unsigned int size{0};
+static int read_and_output( comma::io::serial::port& port, const comma::command_line_options& options )
+{
+    ( void )port; ( void )options;
+    COMMA_THROW( comma::exception, "implementing..." );
+}
 
 int main( int argc, char** argv )
 {
@@ -70,12 +75,23 @@ int main( int argc, char** argv )
     {
         comma::command_line_options options( argc, argv, usage );
         comma::signal_flag is_shutdown;
-        verbose = options.exists( "--verbose,-v" );
-        size = options.value( "--size,-s", 0 );
-        const std::vector< std::string >& unnamed = options.unnamed( "--verbose,-v", "-.+" );
+        unsigned int size = options.value( "--input-size,--size,-s", 0 );
+        bool no_stdin = options.exists( "--no-stdin" );
+        bool no_stdout = options.exists( "--no-stdout" );
+        COMMA_ASSERT_BRIEF( !no_stdin || !no_stdout, "--no-stdin and --no-stdout are mutually exclusive; got both" );
+        const std::vector< std::string >& unnamed = options.unnamed( "--no-stdin,--no-stdout,--verbose,-v", "-.+" );
+        unsigned int baudrate = options.value( "--baudrate", 115200 );
         COMMA_ASSERT_BRIEF( !unnamed.empty(), "please specify <port>; e.g: io-serial /dev/ttyUSB0" );
-        comma::io::select select;
-        COMMA_THROW_BRIEF( comma::exception, "implementing..." );
+        comma::io::serial::port port( unnamed[0], baudrate );
+        if( no_stdin ) { return read_and_output( port, options ); }
+        std::unique_ptr< std::thread > reading;
+        if( !no_stdout ) { reading = std::make_unique< std::thread >( [&]() { read_and_output( port, options ); } ); }
+        while( !is_shutdown )
+        {
+            ( void )size;
+            COMMA_THROW_BRIEF( comma::exception, "implementing..." );
+        }
+        if( reading && reading->joinable() ) { reading->join(); } 
         return 0;
     }
     catch( std::exception& ex ) { comma::say() << ex.what() << std::endl; }
