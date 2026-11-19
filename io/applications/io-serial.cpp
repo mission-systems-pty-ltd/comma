@@ -55,6 +55,7 @@ options
     --no-stdout; only read stdin and write to the serial port
     --output-size,--size,-s=[<bytes>]; binary output with records of size <bytes>
                                     todo: support size field
+    --skip-empty-lines; do not forward empty lines to serial
     --verbose,-v: more output
 
 examples
@@ -75,21 +76,36 @@ int main( int argc, char** argv )
     {
         comma::command_line_options options( argc, argv, usage );
         comma::signal_flag is_shutdown;
-        unsigned int size = options.value( "--input-size,--size,-s", 0 );
         bool no_stdin = options.exists( "--no-stdin" );
         bool no_stdout = options.exists( "--no-stdout" );
         COMMA_ASSERT_BRIEF( !no_stdin || !no_stdout, "--no-stdin and --no-stdout are mutually exclusive; got both" );
-        const std::vector< std::string >& unnamed = options.unnamed( "--no-stdin,--no-stdout,--verbose,-v", "-.+" );
+        const std::vector< std::string >& unnamed = options.unnamed( "--no-stdin,--no-stdout,--skip-empty-lines,--verbose,-v", "-.+" );
         unsigned int baudrate = options.value( "--baudrate", 115200 );
         COMMA_ASSERT_BRIEF( !unnamed.empty(), "please specify <port>; e.g: io-serial /dev/ttyUSB0" );
         comma::io::serial::port port( unnamed[0], baudrate );
         if( no_stdin ) { return read_and_output( port, options ); }
         std::unique_ptr< std::thread > reading;
         if( !no_stdout ) { reading = std::make_unique< std::thread >( [&]() { read_and_output( port, options ); } ); }
-        while( !is_shutdown )
+        std::vector< char > buf( options.value( "--input-size,--size,-s", 0 ) );
+        bool is_binary = buf.empty();
+        bool skip_empty_lines = options.exists( "--skip-empty-lines" );
+        while( !is_shutdown && std::cin.good() )
         {
-            ( void )size;
-            COMMA_THROW_BRIEF( comma::exception, "implementing..." );
+            if( is_binary )
+            {
+                std::cin.read( &buf[0], buf.size() );
+                if( std::cin.gcount() <= 0 ) { break; }
+                COMMA_ASSERT_BRIEF( std::cin.gcount() == int( buf.size() ), "expected " << buf.size() << " bytes; got only " << std::cin.gcount() );
+                port.write( &buf[0], buf.size() );
+            }
+            else
+            {
+                std::string s;
+                static const char* eol = "\n";
+                std::getline( std::cin, s );
+                port.write( &s[0], s.size() );
+                if( s.size() > 0 || !skip_empty_lines ) { port.write( eol, 1 ); }
+            }
         }
         if( reading && reading->joinable() ) { reading->join(); } 
         return 0;
