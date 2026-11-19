@@ -43,6 +43,11 @@ if( NOT WIN32 )
     set_target_properties( io-publish PROPERTIES LINK_FLAGS_RELEASE -s )
     install( TARGETS io-publish RUNTIME DESTINATION ${comma_INSTALL_BIN_DIR} COMPONENT Runtime )
 
+    add_executable( io-serial ${dir}/io-serial.cpp )
+    target_link_libraries( io-serial comma_application comma_io comma_csv comma_base ) # profiler )
+    set_target_properties( io-serial PROPERTIES LINK_FLAGS_RELEASE -s )
+    install( TARGETS io-serial RUNTIME DESTINATION ${comma_INSTALL_BIN_DIR} COMPONENT Runtime )
+
     add_executable( io-tee ${dir}/io-tee.cpp )
     target_link_libraries( io-tee comma_application comma_io comma_csv comma_base ) # profiler )
     set_target_properties( io-tee PROPERTIES LINK_FLAGS_RELEASE -s )

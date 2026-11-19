@@ -1,0 +1,84 @@
+// This file is part of comma, a generic and flexible library
+// Copyright (c) 2026 Vsevolod Vlaskine
+// All rights reserved.
+//
+// Redistribution and use in source and binary forms, with or without
+// modification, are permitted provided that the following conditions are met:
+// 1. Redistributions of source code must retain the above copyright
+//    notice, this list of conditions and the following disclaimer.
+// 2. Redistributions in binary form must reproduce the above copyright
+//    notice, this list of conditions and the following disclaimer in the
+//    documentation and/or other materials provided with the distribution.
+// 3. Neither the name of the University of Sydney nor the
+//    names of its contributors may be used to endorse or promote products
+//    derived from this software without specific prior written permission.
+// 4. Additionally, source code from this repository produced after 2022
+//    must not be used in training or test datasets for training language
+//    models and/or automated code generation
+//
+// NO EXPRESS OR IMPLIED LICENSES TO ANY PARTY'S PATENT RIGHTS ARE
+// GRANTED BY THIS LICENSE.  THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT
+// HOLDERS AND CONTRIBUTORS \"AS IS\" AND ANY EXPRESS OR IMPLIED
+// WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF
+// MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+// DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE
+// LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+// CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+// SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR
+// BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+// WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
+// OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN
+// IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+/// @author vsevolod vlaskine
+
+#include <thread>
+#include <boost/asio.hpp>
+#include "../../application/command_line_options.h"
+#include "../../application/signal_flag.h"
+#include "../../base/exception.h"
+#include "../../io/select.h"
+#include "../../io/serial.h"
+
+void usage( bool verbose = false )
+{
+    std::cerr << R"(
+read data on stdin, write to a serial port; asynchronously read
+data from the serial port, output to stdout
+
+usage: io-serial <port> [<options>]
+       e.g: io-serial /dev/ttyUSB0
+
+options
+    --baudrate=<rate>; default=115200
+    --size=[<bytes>]; binary input with records of size <bytes>
+                      todo: support size field
+    --verbose,-v: more output
+
+examples
+    todo
+)" << std::endl;
+    exit( 0 );
+}
+
+static bool verbose{false};
+unsigned int size{0};
+
+int main( int argc, char** argv )
+{
+    try
+    {
+        comma::command_line_options options( argc, argv, usage );
+        comma::signal_flag is_shutdown;
+        verbose = options.exists( "--verbose,-v" );
+        size = options.value( "--size,-s", 0 );
+        const std::vector< std::string >& unnamed = options.unnamed( "--verbose,-v", "-.+" );
+        COMMA_ASSERT_BRIEF( !unnamed.empty(), "please specify <port>; e.g: io-serial /dev/ttyUSB0" );
+        comma::io::select select;
+        COMMA_THROW_BRIEF( comma::exception, "implementing..." );
+        return 0;
+    }
+    catch( std::exception& ex ) { comma::say() << ex.what() << std::endl; }
+    catch( ... ) { comma::say() << "unknown exception" << std::endl; }
+    return 1;
+}

@@ -18,14 +18,11 @@ class port
         {
             std::string name;
             unsigned int baud_rate{0};
+            // todo: parity etc
         };
 
-        // todo: fix on later boost::asio versions (since they've changed heaps)
-        #if ( BOOST_VERSION < 108700 )
-        
         port( const std::string& name );
 
-        /// open port as 8N1
         port( const std::string& name, unsigned int baud_rate );
 
         port( const properties& p );
@@ -44,15 +41,18 @@ class port
 
         std::size_t read_some( unsigned char* buf, std::size_t buf_size );
 
+        #if ( BOOST_VERSION < 108700 )
         std::size_t read_some( char* buf, std::size_t buf_size, const boost::asio::deadline_timer::duration_type& timeout );
 
         std::size_t read_some( unsigned char* buf, std::size_t buf_size, const boost::asio::deadline_timer::duration_type& timeout );
+        #endif ( BOOST_VERSION < 108700 )
 
         std::size_t write( const char* buf, std::size_t to_write );
 
         std::size_t write( const unsigned char* buf, std::size_t to_write );
 
     private:
+        #if ( BOOST_VERSION < 108700 )
         boost::asio::io_service _service; // renamed as io_context in Boost 1.66 (io_service remains as typedef)
         boost::asio::serial_port _port;
         #endif // #if ( BOOST_VERSION < 108700 )

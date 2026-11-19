@@ -7,6 +7,8 @@
 
 namespace comma { namespace io { namespace serial {
 
+std::size_t port::read_some( char* buf, std::size_t size ) { return read_some( reinterpret_cast< unsigned char* >( buf ), size ); }
+
 #if ( BOOST_VERSION < 108700 )
 
 port::port( const std::string& name ): _port( _service, name ) {}
@@ -34,21 +36,12 @@ void port::set_parity( boost::asio::serial_port_base::parity::type parity ) { _p
 
 void port::set_stop_bits( boost::asio::serial_port_base::stop_bits::type stop_bits ) { _port.set_option( boost::asio::serial_port_base::stop_bits( stop_bits )); }
 
-std::size_t port::read_some( char* buf, std::size_t size ) { return read_some( reinterpret_cast< unsigned char* >( buf ), size ); }
-
 std::size_t port::read_some( unsigned char* buf, std::size_t buf_size )
 {
     boost::system::error_code ec;
     std::size_t count = _port.read_some( boost::asio::buffer( buf, buf_size ), ec );
     COMMA_ASSERT( !ec, ec.message() );
     return count;
-}
-
-std::size_t port::read_some( char* buf
-                           , std::size_t size
-                           , const boost::asio::deadline_timer::duration_type& timeout )
-{
-    return read_some( reinterpret_cast< unsigned char* >( buf ), size, timeout );
 }
 
 std::size_t port::read_some( unsigned char* buf
@@ -86,6 +79,14 @@ std::size_t port::read_some( unsigned char* buf
 std::size_t port::write( const char* buf, std::size_t to_write ) { return boost::asio::write( _port, boost::asio::buffer( buf, to_write )); }
 
 std::size_t port::write( const unsigned char* buf, std::size_t to_write ) { return boost::asio::write( _port, boost::asio::buffer( buf, to_write )); }
+
+#else
+
+std::size_t port::read_some( unsigned char* buf, std::size_t buf_size )
+{
+    ( void )buf; ( void )buf_size;
+    COMMA_THROW( comma::exception, "todo, just ask" );
+}
 
 #endif // #if ( BOOST_VERSION < 108700 )
 
