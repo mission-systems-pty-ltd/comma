@@ -106,25 +106,31 @@ inline from_binary_::from_binary_( const std::vector< boost::optional< format::e
 template < typename K, typename T >
 inline void from_binary_::apply( const K& name, boost::optional< T >& value ) // todo: watch performance
 {
-    if( !value && optional_[optional_index++] ) { value = T(); }
-    if( value ) { this->apply( name, *value ); }
-    else { ++index_; }
+    bool present = optional_[ optional_index++ ]; // always consume the flag, even if value is already set
+    if( !value && present ) { value = T(); }
+    if( value ) { this->apply( name, *value ); return; }
+    T t = T(); // value absent: still visit as the visitor did, to skip all its leaf indices and nested optional flags
+    this->apply( name, t );
 }
 
 template < typename K, typename T >
 inline void from_binary_::apply( const K& name, boost::scoped_ptr< T >& value ) // todo: watch performance
 {
-    if( !value && optional_[optional_index++] ) { value = T(); }
-    if( value ) { this->apply( name, *value ); }
-    else { ++index_; }
+    bool present = optional_[ optional_index++ ]; // always consume the flag, even if value is already set
+    if( !value && present ) { value.reset( new T() ); }
+    if( value ) { this->apply( name, *value ); return; }
+    T t = T(); // value absent: still visit as the visitor did, to skip all its leaf indices and nested optional flags
+    this->apply( name, t );
 }
 
 template < typename K, typename T >
 inline void from_binary_::apply( const K& name, boost::shared_ptr< T >& value ) // todo: watch performance
 {
-    if( !value && optional_[optional_index++] ) { value = T(); }
-    if( value ) { this->apply( name, *value ); }
-    else { ++index_; }
+    bool present = optional_[ optional_index++ ]; // always consume the flag, even if value is already set
+    if( !value && present ) { value.reset( new T() ); }
+    if( value ) { this->apply( name, *value ); return; }
+    T t = T(); // value absent: still visit as the visitor did, to skip all its leaf indices and nested optional flags
+    this->apply( name, t );
 }
                              
 template < typename K, typename T >

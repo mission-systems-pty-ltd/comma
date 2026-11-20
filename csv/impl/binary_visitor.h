@@ -67,27 +67,33 @@ class binary_visitor
         template < typename K, typename T >
         void apply( const K& name, const boost::optional< T >& value ) // breaks windows compiler: { apply_optional( name, value ); }
         {
+            std::size_t i = optional_.size(); // reserve flag before visiting children, since readers consume flags in pre-order
+            optional_.push_back( false );
             empty_.push_back( true );
             apply( name, value ? *value : T() );
-            optional_.push_back( !empty_.back() );
+            optional_[i] = !empty_.back();
             empty_.pop_back();
         }
         
         template < typename K, typename T >
         void apply( const K& name, const boost::scoped_ptr< T >& value ) // breaks windows compiler: { apply_optional( name, value ); }
         {
+            std::size_t i = optional_.size(); // reserve flag before visiting children, since readers consume flags in pre-order
+            optional_.push_back( false );
             empty_.push_back( true );
             apply( name, value ? *value : T() );
-            optional_.push_back( !empty_.back() );
+            optional_[i] = !empty_.back();
             empty_.pop_back();
         }
         
         template < typename K, typename T >
         void apply( const K& name, const boost::shared_ptr< T >& value ) // breaks windows compiler: { apply_optional( name, value ); }
         {
+            std::size_t i = optional_.size(); // reserve flag before visiting children, since readers consume flags in pre-order
+            optional_.push_back( false );
             empty_.push_back( true );
             apply( name, value ? *value : T() );
-            optional_.push_back( !empty_.back() );
+            optional_[i] = !empty_.back();
             empty_.pop_back();
         }
         

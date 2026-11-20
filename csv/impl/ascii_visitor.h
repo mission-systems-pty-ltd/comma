@@ -126,9 +126,11 @@ class ascii_visitor
         template < typename K, typename T, template < typename > class optional_element >
         void apply_optional( const K& name, const optional_element< T >& value )
         {
+            std::size_t i = optional_.size(); // reserve flag before visiting children, since readers consume flags in pre-order
+            optional_.push_back( false );
             empty_.push_back( true );
             this->apply( name, value ? *value : T() );
-            optional_.push_back( !empty_.back() );
+            optional_[i] = !empty_.back();
             empty_.pop_back();
         }
 };

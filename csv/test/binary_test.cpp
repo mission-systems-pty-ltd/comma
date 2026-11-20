@@ -58,6 +58,31 @@ struct containers
     boost::array< int, 4 > array;
 };
 
+
+struct two_optionals
+{
+    boost::optional< int > a;
+    boost::optional< int > b;
+};
+
+struct optional_first
+{
+    boost::optional< binary_test::nested > nested;
+    int a{0};
+};
+
+struct inner
+{
+    boost::optional< int > p;
+    int q{0};
+};
+
+struct nested_optionals
+{
+    boost::optional< binary_test::inner > o;
+    boost::optional< int > z;
+};
+
 } } } // namespace comma { namespace csv { namespace binary_test {
 
 namespace comma { namespace visiting {
@@ -165,6 +190,31 @@ template <> struct traits< comma::csv::binary_test::containers >
     {
         v.apply( "array", p.array );
     }
+};
+
+
+template <> struct traits< comma::csv::binary_test::two_optionals >
+{
+    template < typename Key, class Visitor > static void visit( const Key&, const comma::csv::binary_test::two_optionals& p, Visitor& v ) { v.apply( "a", p.a ); v.apply( "b", p.b ); }
+    template < typename Key, class Visitor > static void visit( const Key&, comma::csv::binary_test::two_optionals& p, Visitor& v ) { v.apply( "a", p.a ); v.apply( "b", p.b ); }
+};
+
+template <> struct traits< comma::csv::binary_test::optional_first >
+{
+    template < typename Key, class Visitor > static void visit( const Key&, const comma::csv::binary_test::optional_first& p, Visitor& v ) { v.apply( "nested", p.nested ); v.apply( "a", p.a ); }
+    template < typename Key, class Visitor > static void visit( const Key&, comma::csv::binary_test::optional_first& p, Visitor& v ) { v.apply( "nested", p.nested ); v.apply( "a", p.a ); }
+};
+
+template <> struct traits< comma::csv::binary_test::inner >
+{
+    template < typename Key, class Visitor > static void visit( const Key&, const comma::csv::binary_test::inner& p, Visitor& v ) { v.apply( "p", p.p ); v.apply( "q", p.q ); }
+    template < typename Key, class Visitor > static void visit( const Key&, comma::csv::binary_test::inner& p, Visitor& v ) { v.apply( "p", p.p ); v.apply( "q", p.q ); }
+};
+
+template <> struct traits< comma::csv::binary_test::nested_optionals >
+{
+    template < typename Key, class Visitor > static void visit( const Key&, const comma::csv::binary_test::nested_optionals& p, Visitor& v ) { v.apply( "o", p.o ); v.apply( "z", p.z ); }
+    template < typename Key, class Visitor > static void visit( const Key&, comma::csv::binary_test::nested_optionals& p, Visitor& v ) { v.apply( "o", p.o ); v.apply( "z", p.z ); }
 };
 
 } } // namespace comma { namespace visiting {
@@ -382,6 +432,42 @@ TEST( csv, binary_binary_cast )
     test_binary_cast< std::string, comma::int32 >( "%s[4]", " 12 ", 12 ); // only one-way cast is possible!
     boost::posix_time::ptime t = boost::posix_time::from_iso_string( "20110123T123456" );
     test_binary_cast< boost::posix_time::ptime, boost::posix_time::ptime >( "%t", t, t, t );
+}
+
+TEST( csv, binary_optional_element_flags )
+{
+    using namespace comma::csv::binary_test;
+    {
+        two_optionals sample; // first optional set in sample, only second given in input: second must be read
+        sample.a = 5;
+        comma::csv::binary< two_optionals > binary( "i", "b", true, sample );
+        comma::int32 buf = 9;
+        two_optionals s = sample;
+        binary.get( s, reinterpret_cast< const char* >( &buf ) );
+        ASSERT_TRUE( bool( s.a ) );
+        EXPECT_EQ( *s.a, 5 );
+        ASSERT_TRUE( bool( s.b ) );
+        EXPECT_EQ( *s.b, 9 );
+    }
+    {
+        comma::csv::binary< optional_first > binary( "i", "a" ); // absent optional with several fields followed by a field
+        comma::int32 buf = 3;
+        optional_first s;
+        binary.get( s, reinterpret_cast< const char* >( &buf ) );
+        EXPECT_FALSE( bool( s.nested ) );
+        EXPECT_EQ( s.a, 3 );
+    }
+    {
+        comma::csv::binary< nested_optionals > binary( "2i", "o/q,z" ); // optional inside optional
+        comma::int32 buf[] = { 1, 2 };
+        nested_optionals s;
+        binary.get( s, reinterpret_cast< const char* >( buf ) );
+        ASSERT_TRUE( bool( s.o ) );
+        EXPECT_FALSE( bool( s.o->p ) );
+        EXPECT_EQ( s.o->q, 1 );
+        ASSERT_TRUE( bool( s.z ) );
+        EXPECT_EQ( *s.z, 2 );
+    }
 }
 
 TEST( csv, binary_put )

@@ -76,6 +76,31 @@ struct times
     std::chrono::system_clock::time_point p;
 };
 
+
+struct two_optionals
+{
+    boost::optional< int > a;
+    boost::optional< int > b;
+};
+
+struct optional_first
+{
+    boost::optional< ascii_test::nested > nested;
+    int a{0};
+};
+
+struct inner
+{
+    boost::optional< int > p;
+    int q{0};
+};
+
+struct nested_optionals
+{
+    boost::optional< ascii_test::inner > o;
+    boost::optional< int > z;
+};
+
 } } } // namespace comma { namespace csv { namespace ascii_test {
 
 namespace comma { namespace visiting {
@@ -174,6 +199,31 @@ template <> struct traits< comma::csv::ascii_test::times >
         v.apply( "t", p.t );
         v.apply( "p", p.p );
     }
+};
+
+
+template <> struct traits< comma::csv::ascii_test::two_optionals >
+{
+    template < typename Key, class Visitor > static void visit( const Key&, const comma::csv::ascii_test::two_optionals& p, Visitor& v ) { v.apply( "a", p.a ); v.apply( "b", p.b ); }
+    template < typename Key, class Visitor > static void visit( const Key&, comma::csv::ascii_test::two_optionals& p, Visitor& v ) { v.apply( "a", p.a ); v.apply( "b", p.b ); }
+};
+
+template <> struct traits< comma::csv::ascii_test::optional_first >
+{
+    template < typename Key, class Visitor > static void visit( const Key&, const comma::csv::ascii_test::optional_first& p, Visitor& v ) { v.apply( "nested", p.nested ); v.apply( "a", p.a ); }
+    template < typename Key, class Visitor > static void visit( const Key&, comma::csv::ascii_test::optional_first& p, Visitor& v ) { v.apply( "nested", p.nested ); v.apply( "a", p.a ); }
+};
+
+template <> struct traits< comma::csv::ascii_test::inner >
+{
+    template < typename Key, class Visitor > static void visit( const Key&, const comma::csv::ascii_test::inner& p, Visitor& v ) { v.apply( "p", p.p ); v.apply( "q", p.q ); }
+    template < typename Key, class Visitor > static void visit( const Key&, comma::csv::ascii_test::inner& p, Visitor& v ) { v.apply( "p", p.p ); v.apply( "q", p.q ); }
+};
+
+template <> struct traits< comma::csv::ascii_test::nested_optionals >
+{
+    template < typename Key, class Visitor > static void visit( const Key&, const comma::csv::ascii_test::nested_optionals& p, Visitor& v ) { v.apply( "o", p.o ); v.apply( "z", p.z ); }
+    template < typename Key, class Visitor > static void visit( const Key&, comma::csv::ascii_test::nested_optionals& p, Visitor& v ) { v.apply( "o", p.o ); v.apply( "z", p.z ); }
 };
 
 } } // namespace comma { namespace visiting {
@@ -432,6 +482,54 @@ TEST( csv, ascii_optional_element )
 //         }
     }
     // todo: more testing
+}
+
+TEST( csv, ascii_optional_element_flags )
+{
+    using namespace comma::csv::ascii_test;
+    {
+        two_optionals sample; // first optional set in sample, only second given in input: second must be read
+        sample.a = 5;
+        comma::csv::ascii< two_optionals > ascii( "b", ',', true, sample );
+        two_optionals s = ascii.get( std::string( "9" ) );
+        ASSERT_TRUE( bool( s.a ) );
+        EXPECT_EQ( *s.a, 5 );
+        ASSERT_TRUE( bool( s.b ) );
+        EXPECT_EQ( *s.b, 9 );
+    }
+    {
+        two_optionals sample; // first optional set in sample, only first given in input: second must stay unset
+        sample.a = 5;
+        comma::csv::ascii< two_optionals > ascii( "a", ',', true, sample );
+        two_optionals s = ascii.get( std::string( "7" ) );
+        ASSERT_TRUE( bool( s.a ) );
+        EXPECT_EQ( *s.a, 7 );
+        EXPECT_FALSE( bool( s.b ) );
+    }
+    {
+        comma::csv::ascii< optional_first > ascii( "a" ); // absent optional with several fields followed by a field
+        optional_first s = ascii.get( std::string( "3" ) );
+        EXPECT_FALSE( bool( s.nested ) );
+        EXPECT_EQ( s.a, 3 );
+    }
+    {
+        comma::csv::ascii< nested_optionals > ascii( "o/q,z" ); // optional inside optional
+        nested_optionals s = ascii.get( std::string( "1,2" ) );
+        ASSERT_TRUE( bool( s.o ) );
+        EXPECT_FALSE( bool( s.o->p ) );
+        EXPECT_EQ( s.o->q, 1 );
+        ASSERT_TRUE( bool( s.z ) );
+        EXPECT_EQ( *s.z, 2 );
+    }
+    {
+        comma::csv::ascii< nested_optionals > ascii( "z,o/p" );
+        nested_optionals s = ascii.get( std::string( "1,2" ) );
+        ASSERT_TRUE( bool( s.o ) );
+        ASSERT_TRUE( bool( s.o->p ) );
+        EXPECT_EQ( *s.o->p, 2 );
+        ASSERT_TRUE( bool( s.z ) );
+        EXPECT_EQ( *s.z, 1 );
+    }
 }
 
 TEST( csv, ascii_containers )
