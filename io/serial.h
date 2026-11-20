@@ -58,7 +58,7 @@ class port
 
     private:
         #if ( BOOST_VERSION < 108700 )
-        boost::asio::io_service _service; // renamed as io_context in Boost 1.66 (io_service remains as typedef)
+        boost::asio::io_service _io; // renamed as io_context in Boost 1.66 (io_service remains as typedef)
         #else
         boost::asio::io_context _io;
         #endif // #if ( BOOST_VERSION < 108700 )

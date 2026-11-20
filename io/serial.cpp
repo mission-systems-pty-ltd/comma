@@ -7,16 +7,10 @@
 
 namespace comma { namespace io { namespace serial {
 
-std::size_t port::read_some( char* buf, std::size_t size ) { return read_some( reinterpret_cast< unsigned char* >( buf ), size ); }
-
-port::port( const port::properties& p ): port( p.name, p.baud_rate ) {}
-
-#if ( BOOST_VERSION < 108700 )
-
-port::port( const std::string& name ): _port( _service, name ), _fd( _port.native_handle() ) {}
+port::port( const std::string& name ): _port( _io, name ), _fd( _port.native_handle() ) {}
 
 port::port( const std::string& name, unsigned int baud_rate )
-    : _port( _service, name )
+    : _port( _io, name )
     , _fd( _port.native_handle() )
 {
     if( baud_rate == 0 ) { return; } // quick and dirty for now
@@ -26,6 +20,8 @@ port::port( const std::string& name, unsigned int baud_rate )
     set_parity( boost::asio::serial_port_base::parity::none );
     set_stop_bits( boost::asio::serial_port_base::stop_bits::one );
 }
+
+port::port( const port::properties& p ): port( p.name, p.baud_rate ) {}
 
 void port::set_baud_rate( unsigned int baud_rate ) { _port.set_option( boost::asio::serial_port_base::baud_rate( baud_rate )); }
 
@@ -37,12 +33,26 @@ void port::set_parity( boost::asio::serial_port_base::parity::type parity ) { _p
 
 void port::set_stop_bits( boost::asio::serial_port_base::stop_bits::type stop_bits ) { _port.set_option( boost::asio::serial_port_base::stop_bits( stop_bits )); }
 
+std::size_t port::read_some( char* buf, std::size_t size ) { return read_some( reinterpret_cast< unsigned char* >( buf ), size ); }
+
 std::size_t port::read_some( unsigned char* buf, std::size_t buf_size )
 {
     boost::system::error_code ec;
     std::size_t count = _port.read_some( boost::asio::buffer( buf, buf_size ), ec );
+    if( ec == boost::asio::error::eof ) { return 0; }
     COMMA_ASSERT( !ec, ec.message() );
     return count;
+}
+
+std::size_t port::write( const char* buf, std::size_t to_write ) { return boost::asio::write( _port, boost::asio::buffer( buf, to_write )); }
+
+std::size_t port::write( const unsigned char* buf, std::size_t to_write ) { return boost::asio::write( _port, boost::asio::buffer( buf, to_write )); }
+
+#if ( BOOST_VERSION < 108700 )
+
+std::size_t port::read_some( char* buf, std::size_t buf_size, const boost::asio::deadline_timer::duration_type& timeout )
+{
+    return read_some( reinterpret_cast< unsigned char* >( buf ), buf_size, timeout );
 }
 
 std::size_t port::read_some( unsigned char* buf
@@ -51,7 +61,7 @@ std::size_t port::read_some( unsigned char* buf
 
 {
     boost::optional< boost::system::error_code > timer_result;
-    boost::asio::deadline_timer timer( _service );
+    boost::asio::deadline_timer timer( _io );
     timer.expires_from_now( timeout );
     timer.async_wait( [&timer_result]( const boost::system::error_code& error ) { timer_result.reset( error ); });
 
@@ -63,8 +73,8 @@ std::size_t port::read_some( unsigned char* buf
                              read_result.reset( error );
                              count = count_;
                          });
-    _service.reset();
-    while( _service.run_one() )
+    _io.reset();
+    while( _io.run_one() )
     {
         if( read_result ) { timer.cancel(); }
         if( timer_result ) { _port.cancel(); }
@@ -75,44 +85,6 @@ std::size_t port::read_some( unsigned char* buf
         if( read_result->value() != boost::system::errc::operation_canceled ) { throw boost::system::system_error( *read_result ); }
     }
     return count;
-}
-
-std::size_t port::write( const char* buf, std::size_t to_write ) { return boost::asio::write( _port, boost::asio::buffer( buf, to_write )); }
-
-std::size_t port::write( const unsigned char* buf, std::size_t to_write ) { return boost::asio::write( _port, boost::asio::buffer( buf, to_write )); }
-
-#else
-
-port::port( const std::string& name )
-    : _port( _io, name )
-    , _fd( _port.native_handle() )
-{
-}
-
-port::port( const std::string& name, unsigned int baud_rate )
-    : _port( _io, name )
-    , _fd( _port.native_handle() )
-{
-    ( void )baud_rate;
-    COMMA_THROW( comma::exception, "todo, just ask" );
-}
-
-std::size_t port::read_some( unsigned char* buf, std::size_t buf_size )
-{
-    ( void )buf; ( void )buf_size;
-    COMMA_THROW( comma::exception, "todo, just ask" );
-}
-
-std::size_t port::write( const char* buf, std::size_t to_write )
-{
-    ( void )buf; ( void )to_write;
-    COMMA_THROW( comma::exception, "todo, just ask" );
-}
-
-std::size_t port::write( const unsigned char* buf, std::size_t to_write )
-{
-    ( void )buf; ( void )to_write;
-    COMMA_THROW( comma::exception, "todo, just ask" );
 }
 
 #endif // #if ( BOOST_VERSION < 108700 )

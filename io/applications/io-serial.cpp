@@ -55,26 +55,49 @@ options
     --baudrate=<rate>; default=115200
     --no-stdin; don't read stdin, only read from the serial port
     --no-stdout; only read stdin and write to the serial port
+    --size,--input-size,-s=<bytes>; default=0; if non-zero, input on stdin is
+                                    binary records of given size, otherwise
+                                    input is line-based
     --skip-empty-lines; do not forward empty lines to serial
     --verbose,-v: more output
 
 examples
-    todo
+    send lines from stdin, output whatever the device responds
+        echo hello | io-serial /dev/ttyUSB0
+    only listen to the device
+        io-serial /dev/ttyUSB0 --no-stdin
+    send 16-byte binary records
+        cat records.bin | io-serial /dev/ttyUSB0 --size=16 --no-stdout
 )" << std::endl;
     exit( 0 );
 }
 
 std::atomic< bool > done{false};
+static bool verbose{false};
 
-static int read_and_output( comma::io::serial::port& port )
+static void read_and_output( comma::io::serial::port& port, const comma::signal_flag& is_shutdown )
 {
     comma::io::select select;
     select.read().add( port.fd() );
-    while( !done )
+    std::vector< char > buf( 65536 );
+    const boost::posix_time::time_duration timeout = boost::posix_time::milliseconds( 100 ); // to check done and is_shutdown
+    while( !done && !is_shutdown && std::cout.good() )
     {
-        // todo
+        if( select.wait( timeout ) == 0 || !select.read().ready( port.fd() ) ) { continue; }
+        std::size_t count = port.read_some( &buf[0], buf.size() );
+        if( count == 0 ) { if( verbose ) { comma::say() << "serial port closed" << std::endl; } break; }
+        std::cout.write( &buf[0], count );
+        std::cout.flush();
     }
-    return 0;
+}
+
+static int read_and_output_safely( comma::io::serial::port& port, const comma::signal_flag& is_shutdown )
+{
+    try { read_and_output( port, is_shutdown ); return 0; }
+    catch( std::exception& ex ) { comma::say() << "reading from serial port: " << ex.what() << std::endl; }
+    catch( ... ) { comma::say() << "reading from serial port: unknown exception" << std::endl; }
+    done = true;
+    return 1;
 }
 
 int main( int argc, char** argv )
@@ -86,17 +109,19 @@ int main( int argc, char** argv )
         bool no_stdin = options.exists( "--no-stdin" );
         bool no_stdout = options.exists( "--no-stdout" );
         COMMA_ASSERT_BRIEF( !no_stdin || !no_stdout, "--no-stdin and --no-stdout are mutually exclusive; got both" );
+        verbose = options.exists( "--verbose,-v" );
         const std::vector< std::string >& unnamed = options.unnamed( "--no-stdin,--no-stdout,--skip-empty-lines,--verbose,-v", "-.+" );
         unsigned int baudrate = options.value( "--baudrate", 115200 );
         COMMA_ASSERT_BRIEF( !unnamed.empty(), "please specify <port>; e.g: io-serial /dev/ttyUSB0" );
         comma::io::serial::port port( unnamed[0], baudrate );
-        if( no_stdin ) { return read_and_output( port ); }
+        if( verbose ) { comma::say() << "opened " << unnamed[0] << " at baud rate " << baudrate << std::endl; }
+        if( no_stdin ) { return read_and_output_safely( port, is_shutdown ); }
         std::unique_ptr< std::thread > reading;
-        if( !no_stdout ) { reading = std::make_unique< std::thread >( [&]() { read_and_output( port ); } ); }
+        if( !no_stdout ) { reading = std::make_unique< std::thread >( [&]() { read_and_output_safely( port, is_shutdown ); } ); }
         std::vector< char > buf( options.value( "--input-size,--size,-s", 0 ) );
-        bool is_binary = buf.empty();
+        bool is_binary = !buf.empty();
         bool skip_empty_lines = options.exists( "--skip-empty-lines" );
-        while( !is_shutdown && std::cin.good() )
+        while( !is_shutdown && !done && std::cin.good() )
         {
             if( is_binary )
             {
@@ -109,13 +134,15 @@ int main( int argc, char** argv )
             {
                 std::string s;
                 static const char* eol = "\n";
-                std::getline( std::cin, s );
+                if( !std::getline( std::cin, s ) ) { break; }
                 port.write( &s[0], s.size() );
                 if( s.size() > 0 || !skip_empty_lines ) { port.write( eol, 1 ); }
             }
         }
-        if( reading && reading->joinable() ) { done = true; reading->join(); } 
-        return 0;
+        bool ok = !done; // done already set means reading thread failed
+        done = true;
+        if( reading && reading->joinable() ) { reading->join(); }
+        return ok ? 0 : 1;
     }
     catch( std::exception& ex ) { comma::say() << ex.what() << std::endl; }
     catch( ... ) { comma::say() << "unknown exception" << std::endl; }
