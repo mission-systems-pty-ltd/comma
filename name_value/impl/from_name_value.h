@@ -86,7 +86,7 @@ private:
     bool _full_path_as_name;
     xpath _xpath;
     std::deque< bool > _empty;
-    static void _lexical_cast( bool& v, const std::string& s ) { v = s == "" || boost::lexical_cast< bool >( s ); }
+    static void _lexical_cast( bool& v, const std::string& s ) { v = s == "" || s == "true" || ( s != "false" && boost::lexical_cast< bool >( s ) ); }
     static void _lexical_cast( boost::posix_time::ptime& v, const std::string& s ) { v = boost::posix_time::from_iso_string( s ); }
     static void _lexical_cast( boost::posix_time::time_duration& v, const std::string& s )
     {

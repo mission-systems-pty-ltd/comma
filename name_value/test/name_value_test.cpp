@@ -33,9 +33,24 @@ struct struct_with_optional
     struct_with_optional() : a( 0 ) {}
 };
 
+struct flags
+{
+    bool a{false};
+    bool b{false};
+    bool c{true};
+    bool d{true};
+    bool e{false};
+};
+
 static std::string json_remove_quotes_wrapper( std::string json ) { comma::name_value::impl::json_remove_quotes( json ); return json; }
 
 namespace comma { namespace visiting {
+
+template <> struct traits< flags >
+{
+    template < typename Key, class Visitor > static void visit( Key, flags& t, Visitor& v ) { v.apply( "a", t.a ); v.apply( "b", t.b ); v.apply( "c", t.c ); v.apply( "d", t.d ); v.apply( "e", t.e ); }
+    template < typename Key, class Visitor > static void visit( Key, const flags& t, Visitor& v ) { v.apply( "a", t.a ); v.apply( "b", t.b ); v.apply( "c", t.c ); v.apply( "d", t.d ); v.apply( "e", t.e ); }
+};
 
 template <> struct traits< hello >
 {
@@ -163,6 +178,17 @@ TEST( name_value, get )
     h = named_values2.get("test.csv-a:2-b:3-c:0.2-s:world", hello());
     EXPECT_THROW( h = named_values.get<hello>("a=b=c;a=2;nested/b=3;nested/c=0.2;unNamed2;s=world"), comma::exception );
     EXPECT_THROW( h = named_values.get<hello>("file=test.csv;a=2;nested/b=3;nested/c=0.2;unNamed2;s=world"), comma::exception );
+}
+
+TEST( name_value, get_bool )
+{
+    flags f = parser().get< flags >( "a;b=true;c=false;d=0;e=1" );
+    EXPECT_TRUE( f.a );
+    EXPECT_TRUE( f.b );
+    EXPECT_FALSE( f.c );
+    EXPECT_FALSE( f.d );
+    EXPECT_TRUE( f.e );
+    EXPECT_THROW( parser().get< flags >( "a=yes" ), boost::bad_lexical_cast );
 }
 
 TEST( name_value, put )
