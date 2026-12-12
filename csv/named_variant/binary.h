@@ -4,6 +4,8 @@
 
 /// @author vsevolod vlaskine
 
+#pragma once
+
 namespace comma { namespace csv { namespace named_variant {
 
 
